@@ -1,0 +1,14 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --check docs/app.js && node --test tests/core.test.cjs
+      - run: python3 -m pip install Flask Pillow
+      - run: python3 -m unittest discover -s tests
