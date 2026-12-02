@@ -37,7 +37,13 @@ const icons={
 };
 function defaultArt(cat){return {shapes:icons[cat]||icons.other}}
 function available(items,exclude){const occupied=new Set(items.filter(i=>i.id!==exclude).map(i=>i.room+":"+i.slot));let max=items.reduce((m,i)=>Math.max(m,i.room),0);const out=[];for(let room=0;room<=Math.min(max+1,60);room++)for(const s of slots)if(!occupied.has(room+":"+s.id))out.push({...s,room,key:room+":"+s.id});return out}
-function choose(items,cat,requested,exclude){const a=available(items,exclude);const hit=a.find(s=>s.key===requested);if(hit)return hit;const ranking=preferred[cat]||preferred.other;return a.sort((x,y)=>x.room-y.room||((ranking.indexOf(x.zone)+4)%5)-((ranking.indexOf(y.zone)+4)%5)||0).find(s=>s.room===0&&ranking.includes(s.zone))||a.sort((x,y)=>x.room-y.room||Number(!ranking.includes(x.zone))-Number(!ranking.includes(y.zone)))[0]}
+function choose(items,cat,requested,exclude){
+ const a=available(items,exclude), ranking=preferred[cat]||preferred.other;
+ const match=typeof requested==="string"&&requested.match(/^(\d{1,2}):([sdcf]\d)$/);
+ if(match){const room=Number(match[1]),s=slots.find(s=>s.id===match[2]);if(room<=60&&s&&!items.some(i=>i.id!==exclude&&i.room===room&&i.slot===s.id))return {...s,room,key:room+":"+s.id}}
+ const rank=z=>ranking.includes(z)?ranking.indexOf(z):ranking.length;
+ return a.sort((x,y)=>x.room-y.room||rank(x.zone)-rank(y.zone))[0];
+}
 function normalize(raw){if(!raw||raw.version!==1||!Array.isArray(raw.items)||raw.items.length>MAX)throw Error("Некорректный формат коллекции");const items=[],seen=new Set();for(const r of raw.items){if(!r||typeof r!=="object")continue;const cat=Object.hasOwn(categories,r.category)?r.category:"other";const id=str(r.id,80)||"item-"+items.length;if(seen.has(id))continue;seen.add(id);const s=choose(items,cat,Number.isInteger(r.room)&&typeof r.slot==="string"?r.room+":"+r.slot:"");if(!s)break;items.push({id,name:str(r.name,100).trim()||"Без названия",brand:str(r.brand,100),description:str(r.description,400),story:str(r.story,400),category:cat,art:validArt(r.art)||defaultArt(cat),room:s.room,slot:s.id,visible:r.visible!==false,demo:r.demo===true})}return {version:1,items}}
 function snapshot(data){return {version:1,items:data.items.filter(i=>i.visible&&!i.demo).map(({visible,demo,...i})=>i)}}
 function demo(){return normalize({version:1,items:[{id:"demo1",name:"Книга с историей",category:"book",description:"Демо-экспонат. Замени своими вещами.",room:0,slot:"s1",demo:true},{id:"demo2",name:"Маленький герой",category:"figure",description:"Демо-фигурка для примера.",room:0,slot:"s5",demo:true},{id:"demo3",name:"Старый монитор",category:"tech",description:"Демо-предмет.",room:0,slot:"d1",demo:true},{id:"demo4",name:"Зелёный уголок",category:"decor",description:"Демо-растение.",room:0,slot:"s9",demo:true}]})}
