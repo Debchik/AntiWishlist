@@ -158,6 +158,8 @@ def describe(images, payload):
     clean={k:str(obj.get(k,""))[:n] for k,n in [("name",100),("brand",100),("description",400)]}
     clean["category"]=obj.get("category") if obj.get("category") in CATEGORIES else "other"
     clean["placement"]=obj.get("placement") if obj.get("placement") in keys else ""
+    if payload.get("categoryHint")=="clothing":
+        clean["category"]="clothing"
     if clean["category"]=="clothing":
         clean["garment"]=garment_data(obj.get("garment"))
     return clean

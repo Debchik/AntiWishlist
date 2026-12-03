@@ -39,5 +39,24 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r.json["metadata"]["placement"],"0:s1")
         self.assertEqual(r.json["warnings"],[])
 
+    def test_avatar(self):
+        with patch("server.describe_avatar",return_value={"hairStyle":"curly"}):
+            r=self.client.post("/api/avatar",json={"images":[sample()]})
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json["avatar"]["hairStyle"],"curly")
+        self.assertEqual(self.client.post("/api/avatar",json={"images":[sample(),sample()]}).status_code,400)
+
+    def test_avatar_sanitizes_model_output(self):
+        a=server.avatar_data({"skin":"url(bad)","hairStyle":"invalid","glasses":True,"beard":"true"})
+        self.assertEqual(a["skin"],"#e5b58d")
+        self.assertEqual(a["hairStyle"],"short")
+        self.assertTrue(a["glasses"])
+        self.assertFalse(a["beard"])
+
+    def test_garment_sanitizes_style(self):
+        g=server.garment_data({"type":"bottom","style":"tee","color":"invalid"})
+        self.assertEqual(g["style"],"pants")
+        self.assertEqual(g["color"],"#a4a882")
+
 if __name__=="__main__":
     unittest.main()

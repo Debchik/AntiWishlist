@@ -20,7 +20,7 @@ Open **http://127.0.0.1:8765/**. Ollama must be running (if it is not already ru
 
 1. Click «Новая вещь», choose one or two photos of the same item. Use a well-lit, centered first photo for the drawing.
 2. Click «Нарисовать и описать». Review the geometric sprite, name, optional author/brand, description, category, placement. Add a personal story if desired.
-3. Save. The object appears in a free slot; additional rooms are created as needed. Click any object to inspect, edit or remove it. Four clearly labelled demo objects can be removed using «Убрать демо».
+3. Save. The object appears in a free slot; additional rooms are created as needed. Click any object to inspect, edit or remove it. New collections start empty; old demo items can be removed using «Убрать демо».
 4. The owner collection lives in this browser's localStorage. Export a backup using «Скачать коллекцию» before switching browser/origin or clearing storage. Import replaces the current collection after confirmation.
 
 You can also run without AI using manual fields and category illustrations. To try the UI only, `python3 -m http.server 8765 --directory docs --bind 127.0.0.1` is enough; the analyze endpoint will be unavailable.
@@ -71,4 +71,13 @@ Real-model smoke test: start Ollama and Flask, add a photo of a book, verify rec
 
 ## Deliberate limitations
 
-Single-owner, local-first; no user accounts or hosted database. A room has 18 fixed collision-free slots and repeats its furniture layout on expansion; AI suggests placement rather than generating arbitrary scene geometry. Item drawings are bounded stylizations, not photorealistic. The live public URL requires one-time hosting setup and explicit publication. Browser storage has quota limits; use backups. The built-in Flask server is for local use only, not public hosting.
+Single-owner, local-first; no user accounts or hosted database. Each themed room has 18 fixed collision-free slots; overflow rooms repeat their theme and furniture layout; AI suggests placement rather than generating arbitrary scene geometry. Item drawings are bounded stylizations, not photorealistic. The live public URL requires one-time hosting setup and explicit publication. Browser storage has quota limits; use backups. The built-in Flask server is for local use only, not public hosting.
+
+## Character, wardrobe and seasonal home
+
+- Open «Персонаж», upload a selfie (or take a photo on mobile). Local Qwen2.5-VL predicts an approximate palette, hairstyle, glasses and beard; a deterministic layered chibi SVG is drawn immediately in the preview. Fine-tune the fields, then save. This is a stylized likeness, not facial reconstruction. No original portrait is stored or exported.
+- «Персонаж → Одежда» opens the same photo editor in clothing mode. A garment keeps both its photo-derived geometric inventory sprite and structured wearable attributes (type, style, two colors, pattern). Edit them before saving. Click a garment in the wardrobe to equip/remove it. Dress replaces top/bottom; outerwear, shoes, hats and accessories are independent. Wearing an item does not remove it from the room. One item per garment layer is supported.
+- The first item of a category opens its themed room. Book → library; board game → game room; clothing → wardrobe; music/tech → studio; figure → gallery; hobby → workshop; decor/other → living room. Empty thematic rooms close automatically. More than 18 objects of a theme open an overflow room. Legacy items migrate to matching rooms automatically; valid existing positions in the correct theme are preserved. Rooms share a consistent furniture layout with distinct palettes and themed wall illustrations, not generated floorplans.
+- Season selector supports automatic mode (December holiday, January–February winter, March–May spring, June–August summer, September–November autumn), plus all manual overrides. Changes affect sky, window, colors and holiday decorations. Guests can change their view without editing the collection.
+- Public snapshots include only visible garments and their equipped references. The avatar profile is opt-in via «Публиковать мою внешность»; otherwise a generic character is published. Clothing, seasons and avatar settings are included in private JSON backups. Existing version-1 backups are normalized with defaults. Publishing a snapshot is irreversible for recipients who retain a copy.
+- `docs/appearance.js` contains the original SVG layer renderer and room/season decorations. `POST /api/avatar` uses the same local Ollama model and validates the response. Photo-based character inference requires Ollama; manual customization works without it.

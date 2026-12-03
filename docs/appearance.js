@@ -16,7 +16,7 @@ function drawAvatar(target,profile,items,look){
  r(-25,72,19,10,shoes?.color||"#604e43",4);r(7,72,19,10,shoes?.color||"#604e43",4);
  if(shoes?.style==="boots"){r(-23,65,16,12,shoes.color,2);r(8,65,16,12,shoes.color,2)}
  const body=dress||top,bc=body?.color||a.top;
- p("M-17 17Q-28 17 -31 33L-33 48L-23 51L-18 33H18L23 51L33 48L31 33Q28 17 17 17Z",bc);
+ p("M-17 17Q-28 17 -31 33L-33 48L-23 51L-18 33H18L23 51L33 48L31 33Q28 17 17 17Z",body?.style==="tee"?a.skin:bc);if(body?.style==="tee")p("M-17 17Q-28 17 -31 33L-20 38L-15 29H15L20 38L31 33Q28 17 17 17Z",bc);
  if(dress)p(dress.style==="overall"?"M-18 20H18V60H8L0 50L-8 60H-18Z":"M-18 20H18L29 69H-29Z",bc);else r(-23,18,46,34,bc,10);
  const pattern=(item,y1,y2)=>{if(!item)return;if(item.pattern==="stripe"||item.pattern==="check"){for(let y=y1;y<y2;y+=7)node("path",{d:"M-15 "+y+"H15",stroke:item.accent,"stroke-width":2},g)}if(item.pattern==="check"){for(let x=-10;x<=10;x+=10)node("path",{d:"M"+x+" "+y1+"V"+y2,stroke:item.accent,"stroke-width":2},g)}if(item.pattern==="graphic")node("path",{d:"M0 26L4 33L12 34L6 39L8 47L0 43L-8 47L-6 39L-12 34L-4 33Z",fill:item.accent,stroke:"none"},g)};
  pattern(body,24,dress?55:48);
