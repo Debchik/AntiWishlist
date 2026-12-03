@@ -1,7 +1,7 @@
 /* Shared deterministic room rules; data only, never raw model SVG. */
 (function(root){
 "use strict";
-const categories={book:"Книги",figure:"Фигурки",tech:"Техника",decor:"Декор",hobby:"Хобби",other:"Другое"};
+const categories={book:"Книги",figure:"Фигурки",tech:"Техника",decor:"Декор",hobby:"Хобби",game:"Настольные игры",clothing:"Одежда",music:"Музыка",other:"Другое"};
 const slots=[
 ["s1","shelf",361,176,43,64],["s2","shelf",409,176,43,64],["s3","shelf",465,176,43,64],
 ["s4","shelf",361,266,43,65],["s5","shelf",409,266,43,65],["s6","shelf",465,266,43,65],
@@ -10,7 +10,7 @@ const slots=[
 ["c1","sofa",165,387,51,48],["c2","sofa",211,387,40,48],
 ["f1","floor",326,480,72,82],["f2","floor",550,497,78,88],["f3","floor",707,473,79,94],["f4","floor",426,541,78,88]
 ].map(([id,zone,x,y,w,h])=>({id,zone,x,y,w,h}));
-const preferred={book:["shelf","desk"],figure:["shelf","desk"],tech:["desk","shelf"],decor:["shelf","floor"],hobby:["floor","desk"],other:["shelf","sofa","floor"]};
+const preferred={book:["shelf","desk"],figure:["shelf","desk"],tech:["desk","shelf"],decor:["shelf","floor"],hobby:["floor","desk"],game:["desk","shelf"],clothing:["shelf","sofa"],music:["desk","shelf"],other:["shelf","sofa","floor"]};
 const zoneNames={shelf:"Полка",desk:"Стол",sofa:"Диван",floor:"Ковёр / пол"};
 const MAX=1000;
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -35,20 +35,36 @@ const icons={
  hobby:[P("#98745b",[18,23],[78,15],[90,77],[29,90]),P("#b8a081",[28,29],[69,22],[79,70],[36,79]),P("#775747",[43,39],[60,37],[68,61],[49,65])],
  other:[P("#ab785d",[19,30],[50,15],[83,31],[82,77],[50,93],[19,77]),P("#d8af86",[19,30],[50,45],[83,31],[50,15]),P("#89644f",[50,45],[83,31],[82,77],[50,93])]
 };
-function defaultArt(cat){return {shapes:icons[cat]||icons.other}}
-function available(items,exclude){const occupied=new Set(items.filter(i=>i.id!==exclude).map(i=>i.room+":"+i.slot));let max=items.reduce((m,i)=>Math.max(m,i.room),0);const out=[];for(let room=0;room<=Math.min(max+1,60);room++)for(const s of slots)if(!occupied.has(room+":"+s.id))out.push({...s,room,key:room+":"+s.id});return out}
+const themes={home:{name:"Гостиная",base:0},library:{name:"Библиотека",base:1},games:{name:"Игровая",base:2},wardrobe:{name:"Гардеробная",base:3},studio:{name:"Студия",base:4},gallery:{name:"Галерея",base:5},workshop:{name:"Мастерская",base:6}};
+const themeFor={book:"library",game:"games",clothing:"wardrobe",music:"studio",figure:"gallery",hobby:"workshop",tech:"studio",decor:"home",other:"home"};
+const roomTheme=n=>Object.keys(themes)[n%7]||"home";
+const roomName=n=>themes[roomTheme(n)].name+(n>=7?" "+(Math.floor(n/7)+1):"");
+function rooms(items){return [...new Set([0,...items.map(i=>i.room)])].sort((a,b)=>a-b)}
+const seasons={auto:"Авто",spring:"Весна",summer:"Лето",autumn:"Осень",winter:"Зима",holiday:"Новый год"};
+function seasonAt(value,date=new Date()){if(value!=="auto"&&Object.hasOwn(seasons,value))return value;const m=date.getMonth();return m===11?"holiday":m<2?"winter":m<5?"spring":m<8?"summer":"autumn"}
+const garmentTypes={top:"Верх",bottom:"Низ",outer:"Верхняя одежда",shoes:"Обувь",head:"Головной убор",accessory:"Аксессуар",dress:"Цельный образ"};
+const hairTypes=["short","long","curly","buzz","bald","bob","ponytail"];
+const garmentStyles={top:["tee","shirt","sweater"],bottom:["pants","shorts","skirt"],outer:["jacket","coat","hoodie"],shoes:["sneakers","boots"],head:["cap","beanie","hat"],accessory:["glasses","scarf","bag"],dress:["dress","overall"]};
+const defaults={name:"Я",skin:"#e5b58d",hair:"#63473b",eyes:"#4a3931",hairStyle:"short",glasses:false,beard:false,top:"#a4a882",bottom:"#667d75",public:false};
+function hex(v,f){return typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f}
+function avatar(raw){const r=raw&&typeof raw==="object"?raw:{};return {name:str(r.name,60).trim()||defaults.name,skin:hex(r.skin,defaults.skin),hair:hex(r.hair,defaults.hair),eyes:hex(r.eyes,defaults.eyes),hairStyle:hairTypes.includes(r.hairStyle)?r.hairStyle:defaults.hairStyle,glasses:r.glasses===true,beard:r.beard===true,top:hex(r.top,defaults.top),bottom:hex(r.bottom,defaults.bottom),public:r.public===true}}
+function garment(raw){const r=raw&&typeof raw==="object"?raw:{};const type=Object.hasOwn(garmentTypes,r.type)?r.type:"top";return {type,style:garmentStyles[type].includes(r.style)?r.style:garmentStyles[type][0],color:hex(r.color,"#a4a882"),accent:hex(r.accent,"#e4d6bb"),pattern:["solid","stripe","check","graphic"].includes(r.pattern)?r.pattern:"solid"}}
+function outfit(raw,items){const result={};for(const [type,id] of Object.entries(raw&&typeof raw==="object"?raw:{})){if(Object.hasOwn(garmentTypes,type)&&items.some(i=>i.id===id&&i.category==="clothing"&&i.garment.type===type))result[type]=id}if(result.dress){delete result.top;delete result.bottom}return result}
+function equip(raw,item){const next={...raw};if(next[item.garment.type]===item.id){delete next[item.garment.type];return next}next[item.garment.type]=item.id;if(item.garment.type==="dress"){delete next.top;delete next.bottom}else if(["top","bottom"].includes(item.garment.type))delete next.dress;return next}
+function defaultArt(cat){return {shapes:icons[cat]||icons[cat==="game"?"hobby":cat==="music"?"tech":cat==="clothing"?"figure":"other"]}}
+function available(items,exclude,cat){const occupied=new Set(items.filter(i=>i.id!==exclude).map(i=>i.room+":"+i.slot));const target=themeFor[cat]||"home";const keys=cat?[target]:Object.keys(themes);const out=[];for(const theme of keys){const base=themes[theme].base;const existing=items.filter(i=>roomTheme(i.room)===theme&&i.id!==exclude).map(i=>i.room);const last=Math.max(base,...existing);for(let room=base;room<=Math.min(last+7,399);room+=7)for(const s of slots)if(!occupied.has(room+":"+s.id))out.push({...s,room,theme,key:room+":"+s.id})}return out}
 function choose(items,cat,requested,exclude){
- const a=available(items,exclude), ranking=preferred[cat]||preferred.other;
- const match=typeof requested==="string"&&requested.match(/^(\d{1,2}):([sdcf]\d)$/);
- if(match){const room=Number(match[1]),s=slots.find(s=>s.id===match[2]);if(room<=60&&s&&!items.some(i=>i.id!==exclude&&i.room===room&&i.slot===s.id))return {...s,room,key:room+":"+s.id}}
+ const a=available(items,exclude,cat), ranking=preferred[cat]||preferred.other;
+ const match=typeof requested==="string"&&requested.match(/^(\d{1,3}):([sdcf]\d)$/);
+ if(match){const room=Number(match[1]),s=slots.find(s=>s.id===match[2]);if(room<=399&&roomTheme(room)===(themeFor[cat]||"home")&&s&&!items.some(i=>i.id!==exclude&&i.room===room&&i.slot===s.id))return {...s,room,key:room+":"+s.id}}
  const rank=z=>ranking.includes(z)?ranking.indexOf(z):ranking.length;
  return a.sort((x,y)=>x.room-y.room||rank(x.zone)-rank(y.zone))[0];
 }
-function normalize(raw){if(!raw||raw.version!==1||!Array.isArray(raw.items)||raw.items.length>MAX)throw Error("Некорректный формат коллекции");const items=[],seen=new Set();for(const r of raw.items){if(!r||typeof r!=="object")continue;const cat=Object.hasOwn(categories,r.category)?r.category:"other";const id=str(r.id,80)||"item-"+items.length;if(seen.has(id))continue;seen.add(id);const s=choose(items,cat,Number.isInteger(r.room)&&typeof r.slot==="string"?r.room+":"+r.slot:"");if(!s)break;items.push({id,name:str(r.name,100).trim()||"Без названия",brand:str(r.brand,100),description:str(r.description,400),story:str(r.story,400),category:cat,art:validArt(r.art)||defaultArt(cat),room:s.room,slot:s.id,visible:r.visible!==false,demo:r.demo===true})}return {version:1,items}}
-function snapshot(data){return {version:1,items:data.items.filter(i=>i.visible&&!i.demo).map(({visible,demo,...i})=>i)}}
+function normalize(raw){if(!raw||raw.version!==1||!Array.isArray(raw.items)||raw.items.length>MAX)throw Error("Некорректный формат коллекции");const items=[],seen=new Set();for(const r of raw.items){if(!r||typeof r!=="object")continue;const cat=Object.hasOwn(categories,r.category)?r.category:"other";const id=str(r.id,80)||"item-"+items.length;if(seen.has(id))continue;seen.add(id);const s=choose(items,cat,Number.isInteger(r.room)&&typeof r.slot==="string"?r.room+":"+r.slot:"");if(!s)break;items.push({id,name:str(r.name,100).trim()||"Без названия",brand:str(r.brand,100),description:str(r.description,400),story:str(r.story,400),category:cat,art:validArt(r.art)||defaultArt(cat),room:s.room,slot:s.id,visible:r.visible!==false,demo:r.demo===true,...(cat==="clothing"?{garment:garment(r.garment)}:{})})}return {version:1,items,avatar:avatar(raw.avatar),outfit:outfit(raw.outfit,items),season:Object.hasOwn(seasons,raw.season)?raw.season:"auto"}}
+function snapshot(data){const items=data.items.filter(i=>i.visible&&!i.demo).map(({visible,demo,...i})=>i);const a=avatar(data.avatar);return {version:1,items,avatar:a.public?a:avatar(null),outfit:outfit(data.outfit,items),season:Object.hasOwn(seasons,data.season)?data.season:"auto"}}
 function demo(){return normalize({version:1,items:[{id:"demo1",name:"Книга с историей",category:"book",description:"Демо-экспонат. Замени своими вещами.",room:0,slot:"s1",demo:true},{id:"demo2",name:"Маленький герой",category:"figure",description:"Демо-фигурка для примера.",room:0,slot:"s5",demo:true},{id:"demo3",name:"Старый монитор",category:"tech",description:"Демо-предмет.",room:0,slot:"d1",demo:true},{id:"demo4",name:"Зелёный уголок",category:"decor",description:"Демо-растение.",room:0,slot:"s9",demo:true}]})}
 function pack(data){const bytes=new TextEncoder().encode(JSON.stringify(data));let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function unpack(s){if(s.length>2000000)throw Error("Слишком большой снимок");return normalize(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))))}
-const api={categories,slots,zoneNames,MAX,validArt,defaultArt,available,choose,normalize,snapshot,demo,pack,unpack};
+const api={themes,themeFor,roomTheme,roomName,rooms,seasons,seasonAt,garmentTypes,garmentStyles,hairTypes,avatar,garment,outfit,equip,categories,slots,zoneNames,MAX,validArt,defaultArt,available,choose,normalize,snapshot,demo,pack,unpack};
 if(typeof module!=="undefined")module.exports=api;else root.RoomCore=api;
 })(globalThis);
